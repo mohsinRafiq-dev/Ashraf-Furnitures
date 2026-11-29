@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
   ChevronDown,
@@ -10,34 +10,22 @@ import {
   Wrench,
 } from "lucide-react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
-import { optimize } from "./OptimizedImage";
 
 interface HeroSectionProps {
   animationsReady?: boolean;
 }
 
-// WebP versions of the original PNGs (2.5 MB → 70–175 KB), with a phone-sized
-// variant. The first entry must match the <link rel="preload"> in index.html.
-const unsplash = (url: string) => ({
-  src: optimize(url, 1280),
-  srcSet: [640, 960, 1280, 1600].map((w) => `${optimize(url, w)} ${w}w`).join(", "),
-});
-
-const BACKGROUND_IMAGES: Array<{ src: string; srcSet: string }> = [
-  { src: "/hero-new.webp", srcSet: "/hero-new-640.webp 640w, /hero-new.webp 1024w" },
-  { src: "/2.webp", srcSet: "/2-640.webp 640w, /2.webp 1024w" },
-  { src: "/3.webp", srcSet: "/3-640.webp 640w, /3.webp 1024w" },
-  unsplash("https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1200&h=600&fit=crop"),
-  unsplash("https://images.unsplash.com/photo-1550355291-bbee04a92027?w=1200&h=600&fit=crop"),
-];
+// Single hero image (WebP with a phone-sized variant). Must match the
+// <link rel="preload"> in index.html.
+const HERO_IMAGE = {
+  src: "/hero-new.webp",
+  srcSet: "/hero-new-640.webp 640w, /hero-new.webp 1024w",
+};
 
 // Static variants for mobile (no animation)
 const staticVariants = {
   hidden: { opacity: 1, y: 0, scale: 1 },
   visible: { opacity: 1, y: 0, scale: 1 },
-  enter: { opacity: 1, scale: 1 },
-  center: { opacity: 1, scale: 1 },
-  exit: { opacity: 1, scale: 1 },
 };
 
 const containerVariants = {
@@ -88,26 +76,6 @@ const floatingVariants = {
   }),
 };
 
-const backgroundVariants = {
-  enter: { opacity: 0, scale: 1.1 },
-  center: {
-    opacity: 1,
-    scale: 1,
-    transition: {
-      duration: 1,
-      ease: "easeOut",
-    },
-  },
-  exit: {
-    opacity: 0,
-    scale: 0.9,
-    transition: {
-      duration: 0.8,
-      ease: "easeIn",
-    },
-  },
-};
-
 const badgeVariants = {
   hover: {
     scale: 1.15,
@@ -120,7 +88,6 @@ const badgeVariants = {
 };
 
 const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const shouldReduceMotion = useReducedMotion(); // Disable animations on mobile
   const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
 
@@ -132,29 +99,8 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
     };
   }, []);
 
-  // Disable auto-rotation on mobile to save performance
-  useEffect(() => {
-    if (shouldReduceMotion) return; // No auto-rotation on mobile
-
-    const interval = setInterval(() => {
-      setCurrentImageIndex((prev) => (prev + 1) % BACKGROUND_IMAGES.length);
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [shouldReduceMotion]);
-
-  // Warm the next slide so the crossfade never shows an empty frame.
-  useEffect(() => {
-    if (shouldReduceMotion) return;
-    const next = BACKGROUND_IMAGES[(currentImageIndex + 1) % BACKGROUND_IMAGES.length];
-    const img = new Image();
-    img.sizes = "100vw";
-    img.srcset = next.srcSet;
-    img.src = next.src;
-  }, [currentImageIndex, shouldReduceMotion]);
-
-  // Fewer particles on mobile for performance. Positions are generated once —
-  // computing them during render re-randomised every particle on each slide.
+  // Fewer particles on mobile for performance. Positions are generated once
+  // so they don't re-randomise on every render.
   const particleCount = shouldReduceMotion ? 0 : (isMobile ? 8 : 15);
   const particles = useMemo(
     () =>
@@ -175,30 +121,19 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
 
   return (
     <div className="relative w-full h-screen min-h-screen flex items-center justify-center overflow-hidden bg-gray-900">
-      {/* Animated Background Images - Disabled on mobile for performance */}
-      {/* initial={false}: paint the first slide immediately (it is the LCP
-          element); later slides still crossfade. */}
-      <AnimatePresence mode="wait" key="bg-carousel" initial={false}>
-        <motion.div
-          key={`bg-${currentImageIndex}`}
-          variants={shouldReduceMotion ? staticVariants : backgroundVariants}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          className="absolute inset-0 w-full h-full"
-        >
-          <img
-            src={BACKGROUND_IMAGES[currentImageIndex].src}
-            srcSet={BACKGROUND_IMAGES[currentImageIndex].srcSet}
-            sizes="100vw"
-            alt="Hero background"
-            decoding={currentImageIndex === 0 ? "sync" : "async"}
-            // @ts-expect-error fetchpriority isn't yet in @types/react for 18.2
-            fetchpriority={currentImageIndex === 0 ? "high" : "auto"}
-            className="w-full h-full object-cover"
-          />
-        </motion.div>
-      </AnimatePresence>
+      {/* Background Image (LCP element — painted immediately) */}
+      <div className="absolute inset-0 w-full h-full">
+        <img
+          src={HERO_IMAGE.src}
+          srcSet={HERO_IMAGE.srcSet}
+          sizes="100vw"
+          alt="Hero background"
+          decoding="sync"
+          // @ts-expect-error fetchpriority isn't yet in @types/react for 18.2
+          fetchpriority="high"
+          className="w-full h-full object-cover"
+        />
+      </div>
 
       {/* Enhanced Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/70" />
@@ -225,22 +160,6 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
           />
         ))}
 
-      {/* Background Image Indicators (hidden on small screens to avoid overlap) */}
-      <div className="hidden sm:flex absolute top-8 left-1/2 -translate-x-1/2 gap-3 z-10">
-        {BACKGROUND_IMAGES.map((_, index) => (
-          <motion.button
-            key={index}
-            onClick={() => setCurrentImageIndex(index)}
-            className={`transition-all rounded-full ${index === currentImageIndex
-              ? "bg-amber-500 w-8 h-2"
-              : "bg-white/40 w-2 h-2 hover:bg-white/60"
-              }`}
-            whileHover={{ scale: 1.3 }}
-            whileTap={{ scale: 0.85 }}
-          />
-        ))}
-      </div>
-
       {/* Content */}
       <motion.div
         variants={shouldReduceMotion ? staticVariants : containerVariants}
@@ -260,18 +179,6 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
             </span>
           </div>
         </motion.div>
-        {/* Mobile background indicators (top) - visible only on small screens */}
-        <div className="flex sm:hidden justify-center gap-3 mt-3 mb-4 z-10">
-          {BACKGROUND_IMAGES.map((_, index) => (
-            <button
-              key={index}
-              type="button"
-              onClick={() => setCurrentImageIndex(index)}
-              aria-label={`Show background ${index + 1}`}
-              className={`transition-all rounded-full focus:outline-none focus:ring-2 focus:ring-amber-300 ${index === currentImageIndex ? 'bg-amber-500 w-10 h-2' : 'bg-white/40 w-3 h-3'}`}
-            />
-          ))}
-        </div>
         {/* Headline with Character Animation */}
         <motion.div variants={headlineVariants} className="mb-4 sm:mb-6">
           <h1 className="text-3xl sm:text-5xl lg:text-7xl xl:text-8xl font-bold text-white mb-2 sm:mb-4 leading-tight">
