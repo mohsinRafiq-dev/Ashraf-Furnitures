@@ -21,10 +21,8 @@ import {
   DocumentSnapshot,
   QueryDocumentSnapshot,
   DocumentData,
-  onSnapshot,
-  Unsubscribe,
   serverTimestamp
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import { db } from '../../config/firebase';
 import { generateSlug } from './productService';
 import { cache, CacheTTL, generateCacheKey, persistentCache } from '../../utils/cache';
@@ -234,6 +232,49 @@ export const getCachedFirstCategoriesChunk = (
   return { ...entry.data, isStale: entry.isStale };
 };
 
+const ALL_CATEGORIES_KEY = 'categories:all';
+let allCategoriesInFlight: Promise<Category[]> | null = null;
+
+/**
+ * The full category list, persisted for instant repeat paint. There are only
+ * a couple of dozen categories, so one request is cheaper than paginating.
+ */
+export const getCachedAllCategories = (): Category[] | undefined =>
+  cache.get<Category[]>(ALL_CATEGORIES_KEY) ??
+  persistentCache.get<Category[]>(ALL_CATEGORIES_KEY);
+
+/**
+ * Fetch every category (newest first). Concurrent callers share one request
+ * and the result is memoised for a few minutes.
+ */
+export const getAllCategories = async (): Promise<Category[]> => {
+  const memo = cache.get<Category[]>(ALL_CATEGORIES_KEY);
+  if (memo) return memo;
+  if (allCategoriesInFlight) return allCategoriesInFlight;
+
+  allCategoriesInFlight = (async () => {
+    const snapshot = await getDocs(
+      query(collection(db, 'categories'), orderBy('createdAt', 'desc'), limit(200))
+    );
+    const categories = snapshot.docs
+      .map(docToCategory)
+      .filter((c): c is Category => c !== null);
+    cache.set(ALL_CATEGORIES_KEY, categories, CacheTTL.MEDIUM);
+    persistentCache.set(ALL_CATEGORIES_KEY, categories, CacheTTL.LONG);
+    return categories;
+  })().finally(() => {
+    allCategoriesInFlight = null;
+  });
+
+  return allCategoriesInFlight;
+};
+
+const invalidateCategoryCaches = () => {
+  cache.invalidatePattern('categories');
+  cache.invalidatePattern('category:');
+  persistentCache.invalidatePattern('categories:');
+};
+
 /**
  * Get a single category by ID
  * Uses caching to improve performance
@@ -313,7 +354,8 @@ export const createCategory = async (
   
   const category = docToCategory(categorySnap);
   if (!category) throw new Error('Failed to create category');
-  
+
+  invalidateCategoryCaches();
   return category;
 };
 
@@ -377,7 +419,8 @@ export const updateCategory = async (categoryId: string, updates: Partial<Catego
   const updatedSnap = await getDoc(categoryRef);
   const category = docToCategory(updatedSnap);
   if (!category) throw new Error('Failed to update category');
-  
+
+  invalidateCategoryCaches();
   return category;
 };
 
@@ -404,51 +447,7 @@ export const deleteCategory = async (categoryId: string): Promise<void> => {
   }
 
   await deleteDoc(categoryRef);
-};
-
-/**
- * Subscribe to real-time category updates
- */
-export const subscribeToCategories = (
-  filters: CategoryFilters,
-  onUpdate: (response: CategoriesResponse) => void,
-  onError?: (error: Error) => void
-): Unsubscribe => {
-  const { sort = 'newest', limit: pageSize = 20 } = filters;
-
-  const categoriesRef = collection(db, 'categories');
-  let q = query(categoriesRef);
-
-  // Apply sorting
-  switch (sort) {
-    case 'name-asc': q = query(categoriesRef, orderBy('name', 'asc')); break;
-    case 'name-desc': q = query(categoriesRef, orderBy('name', 'desc')); break;
-    case 'oldest': q = query(categoriesRef, orderBy('createdAt', 'asc')); break;
-    case 'newest':
-    default: q = query(categoriesRef, orderBy('createdAt', 'desc')); break;
-  }
-
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const categories = snapshot.docs
-        .map(docToCategory)
-        .filter((c): c is Category => c !== null);
-
-      onUpdate({
-        categories,
-        pagination: {
-          currentPage: 1,
-          pageSize,
-          totalCount: categories.length,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPrevPage: false
-        }
-      });
-    },
-    onError
-  );
+  invalidateCategoryCaches();
 };
 
 /**

@@ -12,9 +12,6 @@ import {
   Star,
   ChevronLeft,
   ChevronRight,
-  Award,
-  Wrench,
-  ShieldCheck,
 } from "lucide-react";
 import { useCategoriesQuery, useFeaturedProductsQuery } from "../services/firebase/queries";
 import {
@@ -264,71 +261,6 @@ export default function Home() {
         isLoading={loadingCategories}
         animationsReady={splashComplete}
       />
-
-      {/* Trust Section */}
-      <section className="relative py-8 sm:py-12 lg:py-16 px-3 sm:px-6 lg:px-8 bg-stone-50">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
-            {[
-              {
-                Icon: Award,
-                title: "Handcrafted Quality",
-                desc: "Built to last — premium craftsmanship",
-                href: "/about",
-              },
-              {
-                Icon: Wrench,
-                title: "Made-to-Order",
-                desc: "Custom sizes & finishes — get a quote",
-                href: "/custom-order",
-                accent: true,
-              },
-              {
-                Icon: ShieldCheck,
-                title: "Warranty & Support",
-                desc: "Limited warranty & aftercare",
-                href: "/about",
-              },
-            ].map(({ Icon, title, desc, href, accent }) => (
-              <a
-                key={title}
-                href={href}
-                className={`flex items-center gap-4 p-4 sm:p-6 rounded-xl backdrop-blur-sm border transition-all hover:-translate-y-1 ${
-                  accent
-                    ? "bg-gradient-to-r from-amber-500 to-orange-600 text-white border-amber-500 shadow-lg hover:shadow-xl"
-                    : "bg-white/60 border-amber-200/30 hover:border-amber-400/50"
-                }`}
-              >
-                <div
-                  className={`flex-shrink-0 p-3 rounded-lg ${
-                    accent
-                      ? "bg-white/20"
-                      : "bg-gradient-to-br from-amber-100 to-orange-100"
-                  }`}
-                >
-                  <Icon className={`w-6 h-6 ${accent ? "text-white" : "text-amber-600"}`} />
-                </div>
-                <div>
-                  <h3
-                    className={`font-semibold text-sm sm:text-base ${
-                      accent ? "text-white" : "text-gray-900"
-                    }`}
-                  >
-                    {title}
-                  </h3>
-                  <p
-                    className={`text-xs sm:text-sm ${
-                      accent ? "text-amber-50" : "text-gray-600"
-                    }`}
-                  >
-                    {desc}
-                  </p>
-                </div>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* Featured Products */}
       <motion.section

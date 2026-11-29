@@ -23,6 +23,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { optimize } from "../components/OptimizedImage";
 
 export default function ProductDetail() {
   const { productId } = useParams<{ productId: string }>();
@@ -50,9 +51,10 @@ export default function ProductDetail() {
       const productData = await getProductById(productId);
       setProduct(productData);
 
-      // Track product view in Firebase analytics
+      // Track product view in Firebase analytics. Fire-and-forget: awaiting it
+      // kept the spinner up for the extra analytics round-trips.
       if (productData) {
-        await trackProductView(productId, productData.name);
+        void trackProductView(productId, productData.name);
       }
 
       // Set the primary image index if available
@@ -217,7 +219,7 @@ export default function ProductDetail() {
               {currentImage ? (
                 <motion.img
                   key={currentImageIndex}
-                  src={currentImage.url}
+                  src={optimize(currentImage.url, 1080)}
                   alt={currentImage.alt || product.name}
                   className="w-full h-full object-cover"
                   initial={{ opacity: 0, scale: 0.95 }}
@@ -320,8 +322,10 @@ export default function ProductDetail() {
                     }`}
                   >
                     <img
-                      src={img.url}
+                      src={optimize(img.url, 200)}
                       alt={img.alt || product.name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
 

@@ -406,45 +406,15 @@ const CategoryList = ({
     >
       {/* Premium Animated Background Decorations */}
       <div className="absolute inset-0 overflow-hidden">
-        {/* Top Right Large Gradient Orb */}
-        <motion.div
-          className="absolute -top-56 -right-56 w-96 h-96 bg-gradient-to-b from-amber-300/40 via-amber-200/30 to-transparent rounded-full opacity-50 blur-3xl"
-          animate={{
-            x: [0, 30, 0],
-            y: [0, 20, 0],
-          }}
-          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-        />
+        {/* Static decoration. These orbs and the full-section grid pattern were
+            animated forever from JS — the background-position loop alone
+            repainted this entire section every frame on every device. */}
+        <div className="hidden md:block absolute -top-56 -right-56 w-96 h-96 bg-gradient-to-b from-amber-300/40 via-amber-200/30 to-transparent rounded-full opacity-50 blur-3xl" />
+        <div className="hidden md:block absolute -bottom-48 -left-48 w-96 h-96 bg-gradient-to-tr from-orange-200/40 via-amber-100/30 to-transparent rounded-full opacity-45 blur-3xl" />
+        <div className="hidden md:block absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-amber-200/30 via-orange-100/20 to-transparent rounded-full opacity-40 blur-3xl" />
 
-        {/* Bottom Left Large Gradient Orb */}
-        <motion.div
-          className="absolute -bottom-48 -left-48 w-96 h-96 bg-gradient-to-tr from-orange-200/40 via-amber-100/30 to-transparent rounded-full opacity-45 blur-3xl"
-          animate={{
-            x: [0, -30, 0],
-            y: [0, -20, 0],
-          }}
-          transition={{
-            duration: 10,
-            repeat: Infinity,
-            ease: "easeInOut",
-            delay: 1,
-          }}
-        />
-
-        {/* Center Glow Effect */}
-        <motion.div
-          className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-amber-200/30 via-orange-100/20 to-transparent rounded-full opacity-40 blur-3xl"
-          animate={{
-            scale: [1, 1.1, 1],
-          }}
-          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-        />
-
-        {/* Dynamic Animated Grid Pattern */}
-        <motion.div
+        <div
           className="absolute inset-0 opacity-20"
-          animate={{ backgroundPosition: ["0% 0%", "100% 100%"] }}
-          transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
           style={{
             backgroundImage:
               "linear-gradient(45deg, rgba(217,119,6,0.3) 1px, transparent 1px), linear-gradient(-45deg, rgba(217,119,6,0.3) 1px, transparent 1px)",
@@ -472,42 +442,9 @@ const CategoryList = ({
           }}
         />
 
-        {/* Floating Accent Dots - Hidden on Mobile */}
-        {typeof window !== "undefined" &&
-          window.innerWidth >= 640 &&
-          [...Array(8)].map((_, i) => (
-            <motion.div
-              key={i}
-              className="absolute w-1 h-1 bg-amber-300 rounded-full opacity-40"
-              style={{
-                left: `${20 + i * 10}%`,
-                top: `${30 + (i % 3) * 20}%`,
-              }}
-              animate={{
-                y: [0, -30, 0],
-                opacity: [0.2, 0.6, 0.2],
-              }}
-              transition={{
-                duration: 4 + i * 0.5,
-                repeat: Infinity,
-                delay: i * 0.3,
-              }}
-            />
-          ))}
-
-        {/* Top Border Accent Line */}
-        <motion.div
-          className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent opacity-40"
-          animate={{ opacity: [0.2, 0.6, 0.2] }}
-          transition={{ duration: 3, repeat: Infinity }}
-        />
-
-        {/* Bottom Border Accent Line */}
-        <motion.div
-          className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-orange-400 to-transparent opacity-40"
-          animate={{ opacity: [0.2, 0.6, 0.2] }}
-          transition={{ duration: 3, repeat: Infinity, delay: 1 }}
-        />
+        {/* Accent lines */}
+        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent opacity-40" />
+        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-orange-400 to-transparent opacity-40" />
       </div>
 
       <div className="max-w-7xl mx-auto relative z-10">
@@ -542,16 +479,12 @@ const CategoryList = ({
               className="text-2xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 leading-tight"
             >
               Shop by
-              <motion.span
-                className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-600"
-                animate={{
-                  backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
-                }}
-                transition={{ duration: 4, repeat: Infinity }}
+              <span
+                className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-600 md:motion-safe:animate-gradient-x"
                 style={{ backgroundSize: "200% 200%" }}
               >
                 Category
-              </motion.span>
+              </span>
             </motion.h2>
 
             {/* Description */}

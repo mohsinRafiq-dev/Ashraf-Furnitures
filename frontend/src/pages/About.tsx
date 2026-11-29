@@ -407,7 +407,9 @@ const About: React.FC = () => {
                 
                 <div className="relative bg-amber-50 md:bg-white rounded-3xl p-4 shadow-2xl border-4 border-amber-200">
                   <img
-                    src="/Abu.png"
+                    src="/Abu.webp"
+                    loading="lazy"
+                    decoding="async"
                     alt="Haji Muhammad Ashraf - Our Founder"
                     className="w-full h-56 sm:h-[500px] object-contain rounded-2xl"
                   />
@@ -599,7 +601,9 @@ const About: React.FC = () => {
                 
                 <div className="relative bg-amber-50 md:bg-white rounded-3xl p-4 shadow-2xl border-4 border-orange-200">
                   <img
-                    src="/Papa.JPG"
+                    src="/Papa.webp"
+                    loading="lazy"
+                    decoding="async"
                     alt="Muhammad Rafiq - Continuing the Legacy"
                     className="w-full h-56 sm:h-[500px] object-contain rounded-2xl"
                   />

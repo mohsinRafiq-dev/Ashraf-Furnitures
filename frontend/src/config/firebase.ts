@@ -1,29 +1,21 @@
 /**
  * Firebase Configuration
- * 
- * This file initializes Firebase services for the Furniture Mart application.
- * 
- * Services Used:
- * - Firebase Authentication (Admin login with Email/Password and Google OAuth)
- * - Cloud Firestore (Database for products, categories, admins, analytics)
- * - Firebase Storage (Product and category images)
- * - Firebase Hosting (Static frontend hosting)
+ *
+ * Only the pieces every visitor needs are initialised here: the app and a
+ * Firestore client. Auth and Storage are admin-only and live in
+ * ./firebaseAuth and ./firebaseStorage so their SDKs (~200 KB) are downloaded
+ * only when an admin screen imports them.
+ *
+ * Firestore uses the "lite" SDK: plain REST requests, no WebChannel handshake,
+ * no IndexedDB persistence to open before the first query. The storefront
+ * only does one-off reads and fire-and-forget writes (no realtime listeners),
+ * so the full SDK's extra ~200 KB bought nothing. If a realtime listener is
+ * ever needed, switch the imports back to 'firebase/firestore'.
  */
 
 import { initializeApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth, connectAuthEmulator } from 'firebase/auth';
-import {
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  Firestore,
-  connectFirestoreEmulator,
-} from 'firebase/firestore';
-import { getStorage, FirebaseStorage, connectStorageEmulator } from 'firebase/storage';
-import { getAnalytics, Analytics } from 'firebase/analytics';
+import { getFirestore, Firestore, connectFirestoreEmulator } from 'firebase/firestore/lite';
 
-// Firebase configuration
-// Replace these values with your actual Firebase project configuration
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -34,7 +26,6 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
 };
 
-// Validate configuration
 const requiredEnvVars = [
   'VITE_FIREBASE_API_KEY',
   'VITE_FIREBASE_AUTH_DOMAIN',
@@ -55,48 +46,48 @@ if (missingVars.length > 0) {
   console.error('Please create a .env file in the frontend directory with your Firebase configuration.');
 }
 
-// Initialize Firebase
+export const useEmulators =
+  import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
+
 let app: FirebaseApp;
-let auth: Auth;
 let db: Firestore;
-let storage: FirebaseStorage;
-let analytics: Analytics | null = null;
 
 try {
   app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  // Persistent IndexedDB cache: every product/category fetched is mirrored
-  // to disk, so subsequent loads come back in <50 ms even on mobile data.
-  // Multi-tab manager keeps the cache coherent across open tabs.
-  db = initializeFirestore(app, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager(),
-    }),
-  });
-  storage = getStorage(app);
-  
-  // Initialize analytics only in production
-  if (import.meta.env.PROD && firebaseConfig.measurementId) {
-    analytics = getAnalytics(app);
-  }
+  db = getFirestore(app);
 
-  // Connect to emulators in development (optional)
-  if (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true') {
-    console.log('🔧 Connecting to Firebase Emulators...');
-    connectAuthEmulator(auth, 'http://localhost:9099');
+  if (useEmulators) {
     connectFirestoreEmulator(db, 'localhost', 8080);
-    connectStorageEmulator(storage, 'localhost', 9199);
   }
-
-  console.log('✅ Firebase initialized successfully');
 } catch (error) {
   console.error('❌ Firebase initialization error:', error);
   throw error;
 }
 
-// Export Firebase services
-export { app, auth, db, storage, analytics };
+// Google Analytics is optional and never needed for first paint — load it once
+// the browser is idle.
+if (import.meta.env.PROD && firebaseConfig.measurementId && typeof window !== 'undefined') {
+  const loadAnalytics = () => {
+    import('firebase/analytics')
+      .then(({ getAnalytics, isSupported }) =>
+        isSupported().then((ok) => {
+          if (ok) getAnalytics(app);
+        })
+      )
+      .catch(() => {
+        /* analytics is best-effort */
+      });
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(loadAnalytics, { timeout: 5000 });
+  } else {
+    window.setTimeout(loadAnalytics, 3000);
+  }
+}
 
-// Export Firebase types for convenience
-export type { User } from 'firebase/auth';
-export type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+export { app, db };
+
+export type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore/lite';

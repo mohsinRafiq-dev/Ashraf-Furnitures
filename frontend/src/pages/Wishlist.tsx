@@ -4,8 +4,9 @@ import { motion } from "framer-motion";
 import { useWishlistStore } from "../store/wishlistStore";
 import { Heart, ShoppingCart, ArrowLeft, X } from "lucide-react";
 import { useToastStore } from "../components/Toast";
-import { useCartStore } from "../store";
+import { useCartStore } from "../store/cartStore";
 import { formatPrice } from "../utils/formatPrice";
+import { optimize } from "../components/OptimizedImage";
 
 export default function Wishlist() {
   const navigate = useNavigate();
@@ -139,7 +140,9 @@ export default function Wishlist() {
                 {/* Image Container */}
                 <div className="relative w-full h-48 overflow-hidden bg-gray-100">
                   <img
-                    src={item.image}
+                    src={optimize(item.image, 480)}
+                    loading="lazy"
+                    decoding="async"
                     alt={item.name}
                     className="w-full h-full object-cover hover:scale-110 transition-transform duration-300"
                     onError={(e) => {

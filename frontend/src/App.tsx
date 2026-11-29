@@ -1,15 +1,17 @@
 import React, { Suspense, useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { MotionConfig } from "framer-motion";
 import MainLayout from "./layouts/Layout";
 import PageLoader from "./components/PageLoader";
 import ScrollToTop from "./components/ScrollToTop";
-import ProtectedRoute from "./components/ProtectedRoute";
 import SplashScreen from "./components/SplashScreen";
 import { ToastContainer } from "./components/Toast";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { SplashProvider, useSplash } from "./context/SplashContext";
-import { useAuthStore } from "./store/authStore";
-import { initializeAnalytics } from "./services/firebase/analyticsService";
+
+// Admin-only: importing these pulls in the Firebase Auth SDK, so they stay out
+// of the bundle every visitor downloads.
+const ProtectedRoute = React.lazy(() => import("./components/ProtectedRoute"));
 
 // Lazy load page components
 const Home = React.lazy(() => import("./pages/Home"));
@@ -25,22 +27,48 @@ const Wishlist = React.lazy(() => import("./pages/Wishlist"));
 const Checkout = React.lazy(() => import("./pages/Checkout"));
 const Login = React.lazy(() => import("./pages/Login"));
 const AdminDashboard = React.lazy(() => import("./pages/AdminDashboard"));
-const SeedData = React.lazy(() => import("./pages/SeedData"));
-const DebugAuth = React.lazy(() => import("./pages/DebugAuth"));
+// Developer tools — never routed in production builds.
+const SeedData = import.meta.env.DEV ? React.lazy(() => import("./pages/SeedData")) : null;
+const DebugAuth = import.meta.env.DEV ? React.lazy(() => import("./pages/DebugAuth")) : null;
+
+const AUTH_STORE_KEY = "furniture-auth-store";
+
+/**
+ * Auth only matters to the admin. Start it when this browser has a persisted
+ * admin session or the visitor is on an auth screen; everyone else skips the
+ * Auth SDK download entirely.
+ */
+const needsAuth = (): boolean => {
+  const { pathname } = window.location;
+  if (pathname.startsWith("/admin") || pathname.startsWith("/login")) return true;
+  try {
+    return localStorage.getItem(AUTH_STORE_KEY)?.includes('"isAuthenticated":true') ?? false;
+  } catch {
+    return false;
+  }
+};
+
+// Phones and users who ask for reduced motion get instant layout: framer-motion
+// skips transform/layout animations (fades still run). Decided once at startup.
+const reducedMotion: "always" | "user" =
+  typeof window !== "undefined" &&
+  (window.matchMedia?.("(max-width: 767px)").matches ||
+    window.matchMedia?.("(pointer: coarse)").matches)
+    ? "always"
+    : "user";
 
 function AppContent() {
-  const { initializeAuth } = useAuthStore();
   const { showSplash, completeSplash } = useSplash();
 
-  // Initialize authentication on app load (only once)
+  // Initialize authentication on app load (only once, only when needed)
   useEffect(() => {
-    try {
-      initializeAuth();
-    } catch (error: unknown) {
-      console.error('[App] Auth initialization error:', error);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Empty array - run only once
+    if (!needsAuth()) return;
+    import("./store/authStore")
+      .then(({ useAuthStore }) => useAuthStore.getState().initializeAuth())
+      .catch((error: unknown) => {
+        console.error('[App] Auth initialization error:', error);
+      });
+  }, []);
 
   // Track visitor session on app load
   useEffect(() => {
@@ -53,10 +81,12 @@ function AppContent() {
 
     const run = () => {
       if (cancelled) return;
-      initializeAnalytics().catch((err: Error) => {
-        // Silently fail - analytics is optional
-        console.debug('Analytics not available:', err.message);
-      });
+      import("./services/firebase/analyticsService")
+        .then((m) => m.initializeAnalytics())
+        .catch((err: Error) => {
+          // Silently fail - analytics is optional
+          console.debug('Analytics not available:', err.message);
+        });
     };
 
     if (typeof win.requestIdleCallback === 'function') {
@@ -77,7 +107,7 @@ function AppContent() {
   }, []);
 
   return (
-    <>
+    <MotionConfig reducedMotion={reducedMotion}>
       {showSplash && <SplashScreen onComplete={completeSplash} />}
       <Router
         future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
@@ -88,11 +118,11 @@ function AppContent() {
           <Route 
             path="/admin/dashboard" 
             element={
-              <ProtectedRoute requiresAdmin>
-                <Suspense fallback={<PageLoader />}>
+              <Suspense fallback={<PageLoader />}>
+                <ProtectedRoute requiresAdmin>
                   <AdminDashboard />
-                </Suspense>
-              </ProtectedRoute>
+                </ProtectedRoute>
+              </Suspense>
             } 
           />
           
@@ -116,8 +146,8 @@ function AppContent() {
                   <Route path="/wishlist" element={<Wishlist />} />
                   <Route path="/checkout" element={<Checkout />} />
                   <Route path="/login" element={<Login />} />
-                  <Route path="/seed-data" element={<SeedData />} />
-                  <Route path="/debug-auth" element={<DebugAuth />} />
+                  {SeedData && <Route path="/seed-data" element={<SeedData />} />}
+                  {DebugAuth && <Route path="/debug-auth" element={<DebugAuth />} />}
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
@@ -126,7 +156,7 @@ function AppContent() {
         </Routes>
       </Router>
       <ToastContainer />
-    </>
+    </MotionConfig>
   );
 }
 

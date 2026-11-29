@@ -1,6 +1,6 @@
 import { useState, memo } from "react";
 import { Button } from "./ui/Button";
-import { useCartStore } from "../store";
+import { useCartStore } from "../store/cartStore";
 import { WishlistButton } from "./WishlistButton";
 import { OptimizedImage } from "./OptimizedImage";
 import { Eye, ShoppingCart, Star } from "lucide-react";

@@ -15,7 +15,7 @@ import {
   getDocs,
   updateDoc,
   serverTimestamp,
-} from "firebase/firestore";
+} from "firebase/firestore/lite";
 import { db } from "../../config/firebase";
 import { uploadImage } from "./storageService";
 

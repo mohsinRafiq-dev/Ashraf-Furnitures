@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { formatPrice } from "../utils/formatPrice";
 import { sendWhatsAppOrder } from "../utils/whatsapp";
 import { WhatsAppIcon } from "./WhatsAppIcon";
+import { optimize } from "./OptimizedImage";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -146,7 +147,8 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         {/* Product Image */}
                         <div className="flex-shrink-0">
                           <img
-                            src={item.image}
+                            src={optimize(item.image, 160)}
+                            loading="lazy"
                             alt={item.name}
                             className="w-20 h-20 object-cover rounded-lg"
                           />

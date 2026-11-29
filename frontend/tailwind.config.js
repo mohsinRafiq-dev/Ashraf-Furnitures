@@ -18,6 +18,28 @@ export default {
         sans: ["Inter", "system-ui", "sans-serif"],
         heading: ["Sora", "system-ui", "sans-serif"],
       },
+      // CSS-only entrance/ambient animations. They animate opacity/transform,
+      // which the compositor runs off the main thread — unlike the JS-driven
+      // framer-motion loops they replace.
+      keyframes: {
+        "fade-up": {
+          "0%": { opacity: "0", transform: "translateY(12px)" },
+          "100%": { opacity: "1", transform: "none" },
+        },
+        "fade-in": {
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" },
+        },
+        "gradient-x": {
+          "0%, 100%": { backgroundPosition: "0% 50%" },
+          "50%": { backgroundPosition: "100% 50%" },
+        },
+      },
+      animation: {
+        "fade-up": "fade-up 0.5s ease-out both",
+        "fade-in": "fade-in 0.4s ease-out both",
+        "gradient-x": "gradient-x 6s ease-in-out infinite",
+      },
     },
   },
   plugins: [],

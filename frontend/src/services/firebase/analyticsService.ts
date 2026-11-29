@@ -6,8 +6,10 @@
 
 import {
   collection,
+  doc,
   addDoc,
   updateDoc,
+  increment,
   getDocs,
   query,
   where,
@@ -15,7 +17,7 @@ import {
   limit,
   serverTimestamp,
   Timestamp
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import { db } from '../../config/firebase';
 
 // ==================== Types ====================
@@ -104,35 +106,30 @@ export const detectTrafficSource = (): TrafficSource => {
 
 // ==================== Session Tracking ====================
 
+const SESSION_ID_KEY = 'visitor_session_id';
+const SESSION_DOC_KEY = 'visitor_session_doc';
+
 /**
- * Get or create visitor session
+ * Get or create visitor session.
+ *
+ * The session's Firestore doc id is remembered in sessionStorage so later
+ * updates address the document directly. Visitors are not allowed to read the
+ * sessions collection (admin-only), so looking the session up with a query
+ * always failed with permission-denied.
  */
 export const getOrCreateSession = async (): Promise<string> => {
-  // Check for existing session in sessionStorage
-  const existingSessionId = sessionStorage.getItem('visitor_session_id');
-  
-  if (existingSessionId) {
-    // Update page views for existing session
-    const sessionsRef = collection(db, 'sessions');
-    const q = query(sessionsRef, where('sessionId', '==', existingSessionId), limit(1));
-    const snapshot = await getDocs(q);
-    
-    if (!snapshot.empty) {
-      const sessionDoc = snapshot.docs[0];
-      await updateDoc(sessionDoc.ref, {
-        pageViews: (sessionDoc.data().pageViews || 0) + 1,
-        endTime: serverTimestamp()
-      });
-      return existingSessionId;
-    }
+  const existingSessionId = sessionStorage.getItem(SESSION_ID_KEY);
+  const existingDocId = sessionStorage.getItem(SESSION_DOC_KEY);
+
+  if (existingSessionId && existingDocId) {
+    return existingSessionId;
   }
 
-  // Create new session
   const sessionId = generateSessionId();
   const sessionData: any = {
     sessionId,
     ipAddress: 'unknown', // Browser doesn't have direct access to IP
-    userAgent: navigator.userAgent,
+    userAgent: navigator.userAgent.slice(0, 500),
     startTime: serverTimestamp(),
     pageViews: 1,
     deviceType: detectDeviceType(),
@@ -141,32 +138,39 @@ export const getOrCreateSession = async (): Promise<string> => {
 
   // Only add referrer if it exists (Firestore doesn't allow undefined)
   if (document.referrer) {
-    sessionData.referrer = document.referrer;
+    sessionData.referrer = document.referrer.slice(0, 500);
   }
 
-  await addDoc(collection(db, 'sessions'), sessionData);
-  sessionStorage.setItem('visitor_session_id', sessionId);
-  
+  const ref = await addDoc(collection(db, 'sessions'), sessionData);
+  sessionStorage.setItem(SESSION_ID_KEY, sessionId);
+  sessionStorage.setItem(SESSION_DOC_KEY, ref.id);
+
   return sessionId;
+};
+
+/**
+ * Count a page view against the current session (no-op if none yet).
+ */
+const bumpSessionPageViews = async (): Promise<void> => {
+  const docId = sessionStorage.getItem(SESSION_DOC_KEY);
+  if (!docId) return;
+  await updateDoc(doc(db, 'sessions', docId), {
+    pageViews: increment(1),
+    endTime: serverTimestamp()
+  });
 };
 
 /**
  * End current session
  */
 export const endSession = async (): Promise<void> => {
-  const sessionId = sessionStorage.getItem('visitor_session_id');
-  if (!sessionId) return;
+  const docId = sessionStorage.getItem(SESSION_DOC_KEY);
+  if (!docId) return;
 
   try {
-    const sessionsRef = collection(db, 'sessions');
-    const q = query(sessionsRef, where('sessionId', '==', sessionId), limit(1));
-    const snapshot = await getDocs(q);
-    
-    if (!snapshot.empty) {
-      await updateDoc(snapshot.docs[0].ref, {
-        endTime: serverTimestamp()
-      });
-    }
+    await updateDoc(doc(db, 'sessions', docId), {
+      endTime: serverTimestamp()
+    });
   } catch (error) {
     // Silently fail - session ending is optional
     console.debug('Session end skipped:', error);
@@ -463,18 +467,17 @@ export const getProductAnalyticsById = async (productId: string) => {
  */
 export const initializeAnalytics = async (): Promise<void> => {
   try {
+    const isNewSession = !sessionStorage.getItem(SESSION_DOC_KEY);
     await getOrCreateSession();
+    // A reload within the same tab session counts as another page view.
+    if (!isNewSession) {
+      await bumpSessionPageViews();
+    }
 
-    // End session on page unload
-    window.addEventListener('beforeunload', () => {
+    // pagehide fires reliably on mobile (beforeunload often doesn't); one
+    // write when the page is actually left is enough.
+    window.addEventListener('pagehide', () => {
       endSession();
-    });
-
-    // Update session on page visibility change
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        endSession();
-      }
     });
   } catch (error) {
     console.debug('Analytics initialization skipped:', error);

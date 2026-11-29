@@ -47,3 +47,51 @@ h2 {
   flex-direction: column;
   min-height: 100vh;
 }
+
+/* Splash progress bar (inline animation in SplashScreen) */
+@keyframes splash-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Phone GPU budget
+   Large blur filters and backdrop blurs are re-rasterised whenever anything
+   under them moves, which is the main cause of scroll jank on mid-range
+   phones. Decorative blurred "glow" blobs are hidden and frosted-glass panels
+   fall back to their (already translucent) background colour.
+   --------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  .absolute.rounded-full.blur-3xl,
+  .absolute.rounded-full.blur-2xl {
+    display: none;
+  }
+
+  .backdrop-blur,
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-lg,
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Honour the OS "reduce motion" setting for CSS animations too. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
@@ -10,17 +10,25 @@ import {
   Wrench,
 } from "lucide-react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { optimize } from "./OptimizedImage";
 
 interface HeroSectionProps {
   animationsReady?: boolean;
 }
 
-const BACKGROUND_IMAGES = [
-  "/hero-new.png",
-  "/2.png",
-  "/3.png",
-  "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1200&h=600&fit=crop",
-  "https://images.unsplash.com/photo-1550355291-bbee04a92027?w=1200&h=600&fit=crop",
+// WebP versions of the original PNGs (2.5 MB → 70–175 KB), with a phone-sized
+// variant. The first entry must match the <link rel="preload"> in index.html.
+const unsplash = (url: string) => ({
+  src: optimize(url, 1280),
+  srcSet: [640, 960, 1280, 1600].map((w) => `${optimize(url, w)} ${w}w`).join(", "),
+});
+
+const BACKGROUND_IMAGES: Array<{ src: string; srcSet: string }> = [
+  { src: "/hero-new.webp", srcSet: "/hero-new-640.webp 640w, /hero-new.webp 1024w" },
+  { src: "/2.webp", srcSet: "/2-640.webp 640w, /2.webp 1024w" },
+  { src: "/3.webp", srcSet: "/3-640.webp 640w, /3.webp 1024w" },
+  unsplash("https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1200&h=600&fit=crop"),
+  unsplash("https://images.unsplash.com/photo-1550355291-bbee04a92027?w=1200&h=600&fit=crop"),
 ];
 
 // Static variants for mobile (no animation)
@@ -127,7 +135,7 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
   // Disable auto-rotation on mobile to save performance
   useEffect(() => {
     if (shouldReduceMotion) return; // No auto-rotation on mobile
-    
+
     const interval = setInterval(() => {
       setCurrentImageIndex((prev) => (prev + 1) % BACKGROUND_IMAGES.length);
     }, 5000);
@@ -135,8 +143,29 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
     return () => clearInterval(interval);
   }, [shouldReduceMotion]);
 
-  // Fewer particles on mobile for performance
+  // Warm the next slide so the crossfade never shows an empty frame.
+  useEffect(() => {
+    if (shouldReduceMotion) return;
+    const next = BACKGROUND_IMAGES[(currentImageIndex + 1) % BACKGROUND_IMAGES.length];
+    const img = new Image();
+    img.sizes = "100vw";
+    img.srcset = next.srcSet;
+    img.src = next.src;
+  }, [currentImageIndex, shouldReduceMotion]);
+
+  // Fewer particles on mobile for performance. Positions are generated once —
+  // computing them during render re-randomised every particle on each slide.
   const particleCount = shouldReduceMotion ? 0 : (isMobile ? 8 : 15);
+  const particles = useMemo(
+    () =>
+      Array.from({ length: particleCount }, () => ({
+        left: `${Math.random() * 100}%`,
+        top: `${Math.random() * 100}%`,
+        duration: 3 + Math.random() * 2,
+        delay: Math.random() * 2,
+      })),
+    [particleCount]
+  );
 
   const features = [
     { icon: <Award className="w-5 h-5" />, label: "Handcrafted Quality" },
@@ -147,7 +176,9 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
   return (
     <div className="relative w-full h-screen min-h-screen flex items-center justify-center overflow-hidden bg-gray-900">
       {/* Animated Background Images - Disabled on mobile for performance */}
-      <AnimatePresence mode="wait" key="bg-carousel">
+      {/* initial={false}: paint the first slide immediately (it is the LCP
+          element); later slides still crossfade. */}
+      <AnimatePresence mode="wait" key="bg-carousel" initial={false}>
         <motion.div
           key={`bg-${currentImageIndex}`}
           variants={shouldReduceMotion ? staticVariants : backgroundVariants}
@@ -157,8 +188,13 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
           className="absolute inset-0 w-full h-full"
         >
           <img
-            src={BACKGROUND_IMAGES[currentImageIndex]}
+            src={BACKGROUND_IMAGES[currentImageIndex].src}
+            srcSet={BACKGROUND_IMAGES[currentImageIndex].srcSet}
+            sizes="100vw"
             alt="Hero background"
+            decoding={currentImageIndex === 0 ? "sync" : "async"}
+            // @ts-expect-error fetchpriority isn't yet in @types/react for 18.2
+            fetchpriority={currentImageIndex === 0 ? "high" : "auto"}
             className="w-full h-full object-cover"
           />
         </motion.div>
@@ -171,23 +207,20 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
       {/* Animated Particles/Sparkles - Disabled on Mobile for Performance */}
       {!shouldReduceMotion &&
         !isMobile &&
-        [...Array(particleCount)].map((_, i) => (
+        particles.map((p, i) => (
           <motion.div
             key={i}
             className="absolute w-1 h-1 bg-amber-400 rounded-full"
-            style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`,
-            }}
+            style={{ left: p.left, top: p.top }}
             animate={{
               opacity: [0.3, 1, 0.3],
               scale: [0, 1, 0],
               y: [0, -30, -60],
             }}
             transition={{
-              duration: 3 + Math.random() * 2,
+              duration: p.duration,
               repeat: Infinity,
-              delay: Math.random() * 2,
+              delay: p.delay,
             }}
           />
         ))}
@@ -243,14 +276,12 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
         <motion.div variants={headlineVariants} className="mb-4 sm:mb-6">
           <h1 className="text-3xl sm:text-5xl lg:text-7xl xl:text-8xl font-bold text-white mb-2 sm:mb-4 leading-tight">
             Find Your Perfect
-            <motion.span
-              className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 pb-[10px]"
-              animate={{ backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"] }}
-              transition={{ duration: 3, repeat: Infinity }}
+            <span
+              className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 pb-[10px] md:motion-safe:animate-gradient-x"
               style={{ backgroundSize: "200% 200%" }}
             >
               Furniture
-            </motion.span>
+            </span>
           </h1>
         </motion.div>
 
@@ -278,12 +309,8 @@ const HeroSection = ({ animationsReady = true }: HeroSectionProps) => {
               className="group relative px-6 sm:px-12 py-2.5 sm:py-4 text-sm sm:text-lg font-bold text-white overflow-hidden rounded-lg sm:rounded-xl transition-all duration-300 w-full sm:w-auto"
             >
               {/* Animated Background Gradient */}
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600"
-                animate={{
-                  backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
-                }}
-                transition={{ duration: 3, repeat: Infinity }}
+              <div
+                className="absolute inset-0 bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600 md:motion-safe:animate-gradient-x"
                 style={{ backgroundSize: "200% 200%" }}
               />
 

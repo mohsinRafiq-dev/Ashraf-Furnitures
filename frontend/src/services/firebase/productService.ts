@@ -23,12 +23,10 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
   QueryConstraint,
-  onSnapshot,
-  Unsubscribe,
   serverTimestamp,
   writeBatch,
   increment
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import { db } from '../../config/firebase';
 import { cache, CacheTTL, generateCacheKey, persistentCache } from '../../utils/cache';
 
@@ -304,6 +302,16 @@ const adjustCategoryProductCount = async (categoryName: string | undefined, delt
   });
 };
 
+/**
+ * Listing queries already return full product documents; remember them so
+ * opening a product from a grid renders instantly instead of re-fetching.
+ */
+const primeProductCache = (products: Product[]): void => {
+  for (const product of products) {
+    if (product.id) cache.set(`product:${product.id}`, product, CacheTTL.MEDIUM);
+  }
+};
+
 // ==================== CRUD Operations ====================
 
 /**
@@ -400,6 +408,8 @@ export const getProducts = async (filters: ProductFilters = {}): Promise<Product
     .map(docToProduct)
     .filter((p): p is Product => p !== null);
 
+  primeProductCache(products);
+
   // Client-side search filtering (Firestore doesn't support full-text search natively)
   if (search && search.trim()) {
     const searchLower = search.trim().toLowerCase();
@@ -462,6 +472,8 @@ export const getProductsChunk = async (
       .filter((p): p is Product => p !== null);
 
     const newLastDoc = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : lastDoc;
+
+    primeProductCache(products);
 
     if (!lastDoc) {
       persistentCache.set(
@@ -590,9 +602,10 @@ export const createProduct = async (productData: Omit<Product, 'id' | 'createdAt
   // Keep category counters in sync for listing pages.
   await adjustCategoryProductCount(product.category, 1);
   cache.invalidatePattern('products');
+  cache.invalidatePattern('product:');
   cache.invalidatePattern('categories');
   persistentCache.invalidatePattern('products:chunk');
-  persistentCache.invalidatePattern('categories:chunk');
+  persistentCache.invalidatePattern('categories:');
   
   return product;
 };
@@ -659,9 +672,10 @@ export const updateProduct = async (productId: string, updates: Partial<Product>
   }
 
   cache.invalidatePattern('products');
+  cache.invalidatePattern('product:');
   cache.invalidatePattern('categories');
   persistentCache.invalidatePattern('products:chunk');
-  persistentCache.invalidatePattern('categories:chunk');
+  persistentCache.invalidatePattern('categories:');
   
   return product;
 };
@@ -680,9 +694,10 @@ export const deleteProduct = async (productId: string): Promise<void> => {
   }
 
   cache.invalidatePattern('products');
+  cache.invalidatePattern('product:');
   cache.invalidatePattern('categories');
   persistentCache.invalidatePattern('products:chunk');
-  persistentCache.invalidatePattern('categories:chunk');
+  persistentCache.invalidatePattern('categories:');
 };
 
 /**
@@ -718,88 +733,10 @@ export const bulkDeleteProducts = async (productIds: string[]): Promise<void> =>
   );
 
   cache.invalidatePattern('products');
+  cache.invalidatePattern('product:');
   cache.invalidatePattern('categories');
   persistentCache.invalidatePattern('products:chunk');
-  persistentCache.invalidatePattern('categories:chunk');
-};
-
-/**
- * Subscribe to real-time product updates
- */
-export const subscribeToProducts = (
-  filters: ProductFilters,
-  onUpdate: (response: ProductsResponse) => void,
-  onError?: (error: Error) => void
-): Unsubscribe => {
-  const {
-    category,
-    featured,
-    minPrice,
-    maxPrice,
-    inStock,
-    rating,
-    sort = 'newest',
-    limit: pageSize = 12
-  } = filters;
-
-  const productsRef = collection(db, 'products');
-  const queryConstraints: QueryConstraint[] = [];
-
-  if (category) queryConstraints.push(where('category', '==', category));
-  if (featured !== undefined) queryConstraints.push(where('featured', '==', featured));
-  if (minPrice !== undefined) queryConstraints.push(where('price', '>=', minPrice));
-  if (maxPrice !== undefined) queryConstraints.push(where('price', '<=', maxPrice));
-  if (inStock) queryConstraints.push(where('stock', '>', 0));
-  if (rating !== undefined) queryConstraints.push(where('rating', '>=', rating));
-
-  // Apply sorting
-  switch (sort) {
-    case 'price-asc': queryConstraints.push(orderBy('price', 'asc')); break;
-    case 'price-desc': queryConstraints.push(orderBy('price', 'desc')); break;
-    case 'rating':
-      queryConstraints.push(orderBy('rating', 'desc'));
-      queryConstraints.push(orderBy('reviews', 'desc'));
-      break;
-    case 'oldest': queryConstraints.push(orderBy('createdAt', 'asc')); break;
-    case 'popular':
-      queryConstraints.push(orderBy('reviews', 'desc'));
-      queryConstraints.push(orderBy('rating', 'desc'));
-      break;
-    case 'featured':
-      queryConstraints.push(orderBy('featured', 'desc'));
-      queryConstraints.push(orderBy('createdAt', 'desc'));
-      break;
-    case 'newest':
-    default:
-      queryConstraints.push(orderBy('createdAt', 'desc'));
-      break;
-  }
-
-  queryConstraints.push(limit(pageSize));
-
-  const q = query(productsRef, ...queryConstraints);
-
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const products = snapshot.docs
-        .map(docToProduct)
-        .filter((p): p is Product => p !== null);
-
-      onUpdate({
-        products,
-        pagination: {
-          currentPage: 1,
-          pageSize,
-          totalCount: products.length,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPrevPage: false
-        }
-      });
-    },
-    onError
-  );
+  persistentCache.invalidatePattern('categories:');
 };
 
 /**

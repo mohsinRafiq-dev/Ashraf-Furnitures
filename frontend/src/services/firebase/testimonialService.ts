@@ -12,7 +12,7 @@ import {
   orderBy,
   query,
   Timestamp,
-} from "firebase/firestore";
+} from "firebase/firestore/lite";
 import { db } from "../../config/firebase";
 import { persistentCache, CacheTTL } from "../../utils/cache";
 

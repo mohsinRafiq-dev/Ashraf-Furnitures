@@ -9,6 +9,7 @@ import { getProducts } from "../services/firebase/productService";
 import { getCategories } from "../services/firebase/categoryService";
 import { useDebounce } from "../hooks/useDebounce";
 import { rankProducts, analyzeSearchResults } from "../utils/searchEngine";
+import { optimize } from "../components/OptimizedImage";
 
 interface SearchSuggestion {
   id: string;
@@ -319,14 +320,12 @@ export default function Search() {
             className="text-2xl sm:text-3xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-3 sm:mb-4 leading-tight px-2 sm:px-0"
           >
             Discover Your Ideal
-            <motion.span
-              className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-600"
-              animate={{ backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"] }}
-              transition={{ duration: 4, repeat: Infinity }}
+            <span
+              className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-600 md:motion-safe:animate-gradient-x"
               style={{ backgroundSize: "200% 200%" }}
             >
               Furniture & Decor
-            </motion.span>
+            </span>
           </motion.h1>
 
           <motion.p
@@ -792,7 +791,9 @@ export default function Search() {
                       <div className="relative h-56 overflow-hidden bg-gradient-to-br from-amber-100 to-orange-100">
                         {category.image ? (
                           <motion.img
-                            src={category.image}
+                            src={optimize(category.image, 640)}
+                            loading="lazy"
+                            decoding="async"
                             alt={category.name}
                             className="w-full h-full object-cover"
                             whileHover={{ scale: 1.2 }}

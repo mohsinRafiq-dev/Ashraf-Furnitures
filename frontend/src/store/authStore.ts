@@ -5,10 +5,10 @@ import {
   loginWithGoogle,
   logout as firebaseLogout,
   onAuthChange,
-  AdminUser,
-  AdminRole,
-  auth
-} from "../services/firebase";
+  type AdminUser,
+  type AdminRole,
+} from "../services/firebase/authService";
+import { auth } from "../config/firebaseAuth";
 
 export interface User {
   id: string;

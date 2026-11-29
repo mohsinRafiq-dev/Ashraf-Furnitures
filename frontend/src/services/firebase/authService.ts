@@ -24,8 +24,9 @@ import {
   updateDoc,
   serverTimestamp,
   Timestamp
-} from 'firebase/firestore';
-import { auth, db } from '../../config/firebase';
+} from 'firebase/firestore/lite';
+import { db } from '../../config/firebase';
+import { auth } from '../../config/firebaseAuth';
 
 // ==================== Types ====================
 

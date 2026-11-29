@@ -1,6 +1,5 @@
 import React, { useState, memo, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
 import CartDrawer from "../components/CartDrawer";
 import { useCartStore } from "../store/cartStore";
 import { useWishlistStore } from "../store/wishlistStore";
@@ -29,8 +28,10 @@ interface LayoutProps {
 export default function MainLayout({ children }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
-  const { getTotalItems } = useCartStore();
-  const cartItemCount = getTotalItems();
+  // Narrow selector: only re-render the shell when the count changes.
+  const cartItemCount = useCartStore((s) =>
+    s.items.reduce((sum, item) => sum + item.quantity, 0)
+  );
 
   const handleCartOpen = useCallback(() => setCartDrawerOpen(true), []);
   const handleCartClose = useCallback(() => setCartDrawerOpen(false), []);
@@ -74,8 +75,11 @@ function Header({
   cartItems,
   onCartClick,
 }: HeaderProps) {
+  // backdrop-blur re-blurs everything under the sticky header on every scroll
+  // frame — a major source of scroll jank on phones. Mobile gets a
+  // near-opaque background instead.
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-md bg-white/80 shadow-xl border-b border-amber-100/30">
+    <header className="sticky top-0 z-40 bg-white/95 md:bg-white/80 md:backdrop-blur-md shadow-xl border-b border-amber-100/30">
       <div className="absolute inset-0 bg-gradient-to-r from-amber-50/20 via-white/10 to-orange-50/20 pointer-events-none" />
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
         {/* Desktop Header */}
@@ -86,9 +90,12 @@ function Header({
               to="/"
               className="flex items-center hover:opacity-90 transition-opacity"
             >
-              <img 
-                src="/Asset 5.png" 
-                alt="Ashraf Furnitures Logo" 
+              <img
+                src="/logo.webp"
+                alt="Ashraf Furnitures Logo"
+                width={171}
+                height={56}
+                decoding="async"
                 className="h-14 w-auto max-w-[200px] object-contain transform group-hover:scale-105 transition-transform duration-300 drop-shadow-lg"
               />
             </Link>
@@ -98,18 +105,19 @@ function Header({
           <div className="hidden md:flex items-center gap-0.5">
             {[
               { to: "/", label: "Home", icon: Home },
-              { to: "/products", label: "Products", icon: Package },
-              { to: "/categories", label: "Categories", icon: LayoutGrid },
-              { to: "/search", label: "Search", icon: Search },
-              { to: "/about", label: "About", icon: Info },
-            ].map(({ to, label, icon: Icon }) => (
-              <motion.div
+              { to: "/products", label: "Products", icon: Package, prefetch: "products" as const },
+              { to: "/categories", label: "Categories", icon: LayoutGrid, prefetch: "categories" as const },
+              { to: "/search", label: "Search", icon: Search, prefetch: "search" as const },
+              { to: "/about", label: "About", icon: Info, prefetch: "about" as const },
+            ].map(({ to, label, icon: Icon, prefetch }) => (
+              <div
                 key={to}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                className="transition-transform duration-150 hover:scale-105 active:scale-95"
               >
                 <Link
                   to={to}
+                  onMouseEnter={prefetch ? () => prefetchRoute(prefetch) : undefined}
+                  onFocus={prefetch ? () => prefetchRoute(prefetch) : undefined}
                   className="group relative px-3.5 py-2 text-sm font-semibold text-gray-700 transition-all duration-200 flex items-center gap-2"
                 >
                   <Icon className="w-4 h-4 text-amber-600 group-hover:text-amber-700 transition-colors" />
@@ -123,33 +131,29 @@ function Header({
                   {/* Background glow on hover */}
                   <span className="absolute inset-0 bg-gradient-to-r from-amber-100/40 to-orange-100/40 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 -z-10" />
                 </Link>
-              </motion.div>
+              </div>
             ))}
           </div>
 
           {/* Cart and Mobile Menu Button */}
           <div className="flex items-center gap-2">
             {/* Wishlist Button */}
-            <Link to="/wishlist">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="relative p-2.5 text-gray-700 group transition-all duration-200"
-              >                <div className="absolute inset-0 bg-gradient-to-r from-amber-100/30 to-orange-100/30 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+            <Link to="/wishlist" aria-label="Wishlist">
+              <span className="relative block p-2.5 text-gray-700 group transition-transform duration-150 hover:scale-105 active:scale-95">
+                <div className="absolute inset-0 bg-gradient-to-r from-amber-100/30 to-orange-100/30 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
                 <Heart className="w-6 h-6 text-amber-600 group-hover:text-red-500 transition-colors relative z-10" />
                 <MemoizedWishlistBadge />
-              </motion.button>
+              </span>
             </Link>
 
             {/* Cart Button — only shown when there are items in the cart.
                 Storefront is contact-for-price first; the cart is only used
                 by the small number of products with a visible price. */}
             {cartItems > 0 && (
-              <motion.button
+              <button
+                type="button"
                 onClick={onCartClick}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="relative p-2.5 text-gray-700 group transition-all duration-200"
+                className="relative p-2.5 text-gray-700 group transition-transform duration-150 hover:scale-105 active:scale-95"
                 aria-label="Open cart"
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-amber-100/30 to-orange-100/30 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
@@ -169,15 +173,16 @@ function Header({
                 <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center w-5 h-5 text-xs font-bold leading-none text-white bg-gradient-to-br from-red-500 to-red-600 rounded-full shadow-lg">
                   {cartItems}
                 </span>
-              </motion.button>
+              </button>
             )}
 
             {/* Mobile Menu Button */}
-            <motion.button
+            <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="md:hidden p-2.5 text-gray-700 group transition-all duration-200"
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden relative p-2.5 text-gray-700 group transition-transform duration-150 hover:scale-105 active:scale-95"
             >
               <div className="absolute inset-0 bg-gradient-to-r from-amber-100/30 to-orange-100/30 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
               <svg
@@ -202,7 +207,7 @@ function Header({
                   />
                 )}
               </svg>
-            </motion.button>
+            </button>
           </div>
         </div>
 
@@ -215,9 +220,12 @@ function Header({
               className="flex items-center hover:opacity-80 transition-opacity"
               onClick={() => setMobileMenuOpen(false)}
             >
-              <img 
-                src="/Asset 5.png" 
-                alt="Ashraf Furnitures Logo" 
+              <img
+                src="/logo.webp"
+                alt="Ashraf Furnitures Logo"
+                width={122}
+                height={40}
+                decoding="async"
                 className="h-10 w-auto max-w-[150px] object-contain drop-shadow-md"
               />
             </Link>
@@ -245,7 +253,7 @@ function Header({
                     d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
                   />
                 </svg>
-                <span className="absolute top-0 right-0 inline-flex items-center justify-center w-5 h-5 text-xs font-bold leading-none text-white bg-gradient-to-r from-red-500 to-red-600 rounded-full shadow-lg animate-pulse">
+                <span className="absolute top-0 right-0 inline-flex items-center justify-center w-5 h-5 text-xs font-bold leading-none text-white bg-gradient-to-r from-red-500 to-red-600 rounded-full shadow-lg">
                   {cartItems}
                 </span>
               </button>
@@ -254,6 +262,7 @@ function Header({
             {/* Mobile Wishlist Button */}
             <Link
               to="/wishlist"
+              aria-label="Wishlist"
               className="relative p-2 text-gray-700 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all duration-200 group"
             >
               <Heart className="w-5 h-5 group-hover:scale-110 transition-transform" />
@@ -262,7 +271,10 @@ function Header({
 
             {/* Mobile Menu Button */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileMenuOpen}
               className="inline-flex items-center justify-center p-2 rounded-lg text-gray-700 hover:text-amber-600 hover:bg-amber-50 transition-all"
             >
               <svg
@@ -293,13 +305,7 @@ function Header({
 
         {/* Mobile Navigation Menu */}
         {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="sm:hidden pb-4 border-t-2 border-amber-200 bg-gradient-to-b from-white via-amber-50 to-orange-50"
-          >
+          <div className="sm:hidden pb-4 border-t-2 border-amber-200 bg-gradient-to-b from-white via-amber-50 to-orange-50 animate-fade-in">
             {/* Menu Items */}
             <div className="space-y-1 px-2">
               {/* Home Link */}
@@ -321,6 +327,7 @@ function Header({
                 className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:text-amber-600 hover:bg-amber-100 transition-all duration-200 group"
                 onClick={() => setMobileMenuOpen(false)}
                 onMouseEnter={() => prefetchRoute("products")}
+                onTouchStart={() => prefetchRoute("products")}
                 onFocus={() => prefetchRoute("products")}
               >
                 <div className="p-2.5 rounded-lg bg-gradient-to-br from-amber-100 to-orange-100 group-hover:from-amber-200 group-hover:to-orange-200 transition-all">
@@ -336,6 +343,7 @@ function Header({
                 className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:text-amber-600 hover:bg-amber-100 transition-all duration-200 group"
                 onClick={() => setMobileMenuOpen(false)}
                 onMouseEnter={() => prefetchRoute("categories")}
+                onTouchStart={() => prefetchRoute("categories")}
                 onFocus={() => prefetchRoute("categories")}
               >
                 <div className="p-2.5 rounded-lg bg-gradient-to-br from-amber-100 to-orange-100 group-hover:from-amber-200 group-hover:to-orange-200 transition-all">
@@ -351,6 +359,7 @@ function Header({
                 className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:text-amber-600 hover:bg-amber-100 transition-all duration-200 group"
                 onClick={() => setMobileMenuOpen(false)}
                 onMouseEnter={() => prefetchRoute("search")}
+                onTouchStart={() => prefetchRoute("search")}
                 onFocus={() => prefetchRoute("search")}
               >
                 <div className="p-2.5 rounded-lg bg-gradient-to-br from-amber-100 to-orange-100 group-hover:from-amber-200 group-hover:to-orange-200 transition-all">
@@ -366,6 +375,7 @@ function Header({
                 className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:text-amber-600 hover:bg-amber-100 transition-all duration-200 group"
                 onClick={() => setMobileMenuOpen(false)}
                 onMouseEnter={() => prefetchRoute("about")}
+                onTouchStart={() => prefetchRoute("about")}
                 onFocus={() => prefetchRoute("about")}
               >
                 <div className="p-2.5 rounded-lg bg-gradient-to-br from-amber-100 to-orange-100 group-hover:from-amber-200 group-hover:to-orange-200 transition-all">
@@ -375,7 +385,7 @@ function Header({
                 <div className="ml-auto h-1.5 w-1.5 rounded-full bg-amber-400 opacity-0 group-hover:opacity-100 transition-opacity" />
               </Link>
             </div>
-          </motion.div>
+          </div>
         )}
       </nav>
     </header>
@@ -387,60 +397,27 @@ const MemoizedHeader = memo(Header);
 function Footer() {
   const currentYear = new Date().getFullYear();
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-        delayChildren: 0.2,
-      },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: "easeOut" },
-    },
-  };
-
   return (
     <footer className="relative mt-20 overflow-hidden bg-stone-50">
-      {/* Animated floating elements */}
-      <motion.div
-        className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-amber-200/40 to-orange-200/40 rounded-full blur-3xl"
-        animate={{ y: [0, 30, 0], x: [0, 20, 0] }}
-        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <motion.div
-        className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-orange-200/30 to-amber-200/30 rounded-full blur-3xl"
-        animate={{ y: [0, -30, 0], x: [0, -20, 0] }}
-        transition={{
-          duration: 10,
-          repeat: Infinity,
-          ease: "easeInOut",
-          delay: 1,
-        }}
-      />
+      {/* Decorative glow. These were animated forever from JS on every page
+          (re-rasterising two huge blurs each frame); now static and
+          desktop-only. */}
+      <div className="hidden md:block absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-amber-200/40 to-orange-200/40 rounded-full blur-3xl pointer-events-none" aria-hidden />
+      <div className="hidden md:block absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-orange-200/30 to-amber-200/30 rounded-full blur-3xl pointer-events-none" aria-hidden />
 
       {/* Main Footer Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 relative z-10">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-100px" }}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12 mb-12"
-        >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
           {/* About */}
-          <motion.div variants={itemVariants} className="space-y-4">
+          <div className="space-y-4">
             <div className="mb-4">
-              <img 
-                src="/Asset 5.png" 
-                alt="Ashraf Furnitures Logo" 
+              <img
+                src="/logo.webp"
+                alt="Ashraf Furnitures Logo"
+                width={122}
+                height={40}
+                loading="lazy"
+                decoding="async"
                 className="h-10 w-auto max-w-[150px] object-contain"
               />
             </div>
@@ -450,46 +427,38 @@ function Footer() {
             </p>
             {/* Social Links */}
             <div className="flex gap-4 pt-2">
-              <motion.a
-                whileHover={{ scale: 1.2, rotate: 5 }}
-                whileTap={{ scale: 0.9 }}
+              <a
                 href="https://wa.me/923457571471"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 transition-shadow text-white"
+                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 hover:scale-110 hover:rotate-6 active:scale-90 transition-[box-shadow,transform] duration-200 text-white"
                 title="Contact us on WhatsApp"
               >
                 <WhatsAppIcon className="w-6 h-6" />
-              </motion.a>
-              <motion.a
-                whileHover={{ scale: 1.2, rotate: 5 }}
-                whileTap={{ scale: 0.9 }}
+              </a>
+              <a
                 href="#"
-                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 transition-shadow text-white"
+                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 hover:scale-110 hover:rotate-6 active:scale-90 transition-[box-shadow,transform] duration-200 text-white"
               >
                 <Facebook className="w-5 h-5" />
-              </motion.a>
-              <motion.a
-                whileHover={{ scale: 1.2, rotate: 5 }}
-                whileTap={{ scale: 0.9 }}
+              </a>
+              <a
                 href="#"
-                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 transition-shadow text-white"
+                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 hover:scale-110 hover:rotate-6 active:scale-90 transition-[box-shadow,transform] duration-200 text-white"
               >
                 <Instagram className="w-5 h-5" />
-              </motion.a>
-              <motion.a
-                whileHover={{ scale: 1.2, rotate: 5 }}
-                whileTap={{ scale: 0.9 }}
+              </a>
+              <a
                 href="#"
-                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 transition-shadow text-white"
+                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center hover:shadow-lg hover:shadow-amber-500/50 hover:scale-110 hover:rotate-6 active:scale-90 transition-[box-shadow,transform] duration-200 text-white"
               >
                 <TikTokIcon className="w-5 h-5" />
-              </motion.a>
+              </a>
             </div>
-          </motion.div>
+          </div>
 
           {/* Quick Links */}
-          <motion.div variants={itemVariants} className="space-y-4">
+          <div className="space-y-4">
             <h3 className="text-xl font-bold text-amber-700">Quick Links</h3>
             <ul className="space-y-3">
               <li>
@@ -547,10 +516,10 @@ function Footer() {
                 </Link>
               </li>
             </ul>
-          </motion.div>
+          </div>
 
           {/* Support */}
-          <motion.div variants={itemVariants} className="space-y-4">
+          <div className="space-y-4">
             <h3 className="text-xl font-bold text-amber-700">Support</h3>
             <ul className="space-y-3">
               <li>
@@ -590,10 +559,10 @@ function Footer() {
                 </a>
               </li>
             </ul>
-          </motion.div>
+          </div>
 
           {/* Contact */}
-          <motion.div variants={itemVariants} className="space-y-4">
+          <div className="space-y-4">
             <h3 className="text-xl font-bold text-amber-700">Contact</h3>
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-3 text-gray-700 group">
@@ -662,40 +631,22 @@ function Footer() {
                 </div>
               </li>
             </ul>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
 
         {/* Divider */}
-        <motion.div
-          initial={{ scaleX: 0, opacity: 0 }}
-          whileInView={{ scaleX: 1, opacity: 1 }}
-          transition={{ delay: 0.5, duration: 0.8 }}
-          viewport={{ once: true }}
-          className="border-t border-gradient-to-r from-transparent via-amber-400 to-transparent py-8 origin-center"
-        />
+        <div className="border-t border-gradient-to-r from-transparent via-amber-400 to-transparent py-8 origin-center" />
 
         {/* Bottom Section */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          className="flex flex-col md:flex-row items-center justify-between gap-6"
-        >
-          <motion.p
-            variants={itemVariants}
-            className="text-gray-700 text-sm font-semibold"
-          >
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+          <p className="text-gray-700 text-sm font-semibold">
             &copy; {currentYear}{" "}
             <span className="bg-gradient-to-r from-amber-600 to-orange-600 bg-clip-text text-transparent font-bold">
               Ashraf Furnitures
             </span>
             . All rights reserved.
-          </motion.p>
-          <motion.div
-            variants={itemVariants}
-            className="flex flex-wrap gap-8 justify-center"
-          >
+          </p>
+          <div className="flex flex-wrap gap-8 justify-center">
             <a
               href="#"
               className="text-gray-700 hover:text-amber-600 transition text-sm font-semibold"
@@ -714,22 +665,16 @@ function Footer() {
             >
               Cookie Policy
             </a>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
 
         {/* Brand Statement */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8, duration: 0.6 }}
-          viewport={{ once: true }}
-          className="mt-8 pt-8 border-t border-amber-300 text-center"
-        >
+        <div className="mt-8 pt-8 border-t border-amber-300 text-center">
           <p className="text-gray-700 text-sm italic font-medium bg-gradient-to-r from-amber-700 via-orange-600 to-amber-700 bg-clip-text text-transparent">
             Transforming houses into homes with premium furniture and
             exceptional service
           </p>
-        </motion.div>
+        </div>
       </div>
     </footer>
   );
@@ -738,19 +683,16 @@ function Footer() {
 const MemoizedFooter = memo(Footer);
 
 function WishlistBadge() {
-  const { getWishlistCount } = useWishlistStore();
-  const count = getWishlistCount();
+  const count = useWishlistStore((s) => s.items.length);
 
   return (
     <>
       {count > 0 && (
-        <motion.span
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
+        <span
           className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center w-5 h-5 text-xs font-bold leading-none text-white bg-gradient-to-br from-red-500 to-red-600 rounded-full shadow-lg"
         >
           {count}
-        </motion.span>
+        </span>
       )}
     </>
   );

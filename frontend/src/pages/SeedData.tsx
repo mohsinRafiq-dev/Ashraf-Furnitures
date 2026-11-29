@@ -22,7 +22,7 @@ import {
   deleteDoc,
   doc,
   serverTimestamp,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import { db } from '../config/firebase';
 import { useAuthStore } from '../store/authStore';
 import { SEED_CATEGORIES, SEED_PRODUCTS } from '../data/catalogSeed';

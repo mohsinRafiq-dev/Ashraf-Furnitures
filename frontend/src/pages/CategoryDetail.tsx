@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
 import { Loader } from "lucide-react";
-import { getCategoryBySlug } from "../services/firebase/categoryService";
+import {
+  getCategoryBySlug,
+  getCachedAllCategories,
+} from "../services/firebase/categoryService";
 
 export default function CategoryDetail() {
   const { categorySlug } = useParams<{ categorySlug: string }>();
@@ -11,6 +13,9 @@ export default function CategoryDetail() {
   useEffect(() => {
     let cancelled = false;
 
+    const goToCategory = (name: string) =>
+      navigate(`/products?category=${encodeURIComponent(name)}`, { replace: true });
+
     const redirectToProducts = async () => {
       try {
         if (!categorySlug) {
@@ -18,21 +23,24 @@ export default function CategoryDetail() {
           return;
         }
 
-        const selectedCategory = await getCategoryBySlug(categorySlug);
-
-        if (cancelled) {
+        // Most visitors already have the category list cached — redirect
+        // without a network round-trip.
+        const slug = categorySlug.toLowerCase();
+        const cached = getCachedAllCategories()?.find((c) => c.slug === slug);
+        if (cached) {
+          goToCategory(cached.name);
           return;
         }
+
+        const selectedCategory = await getCategoryBySlug(categorySlug);
+        if (cancelled) return;
 
         if (!selectedCategory) {
           navigate("/categories", { replace: true });
           return;
         }
 
-        navigate(
-          `/products?category=${encodeURIComponent(selectedCategory.name)}`,
-          { replace: true }
-        );
+        goToCategory(selectedCategory.name);
       } catch (error) {
         console.error("Error redirecting category route:", error);
         if (!cancelled) {
@@ -50,12 +58,7 @@ export default function CategoryDetail() {
 
   return (
     <div className="min-h-screen bg-white flex items-center justify-center">
-      <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
-      >
-        <Loader className="w-12 h-12 text-amber-600" />
-      </motion.div>
+      <Loader className="w-12 h-12 text-amber-600 animate-spin" />
     </div>
   );
 }

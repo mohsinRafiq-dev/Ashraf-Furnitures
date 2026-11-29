@@ -14,6 +14,11 @@ const SPLASH_SHOWN_KEY = 'splash_shown_v1';
 const SPLASH_TTL_MS = 24 * 60 * 60 * 1000;
 
 const shouldShowSplash = (): boolean => {
+  // Only greet visitors landing on the home page. Someone opening a shared
+  // product or category link wants that page, not a brand intro in front of it.
+  if (typeof window !== "undefined" && window.location.pathname !== "/") {
+    return false;
+  }
   try {
     const lastShown = localStorage.getItem(SPLASH_SHOWN_KEY);
     if (!lastShown) return true;

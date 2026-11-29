@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { formatPrice } from "../utils/formatPrice";
 import { sendWhatsAppOrder } from "../utils/whatsapp";
 import { WhatsAppIcon } from "../components/WhatsAppIcon";
+import { optimize } from "../components/OptimizedImage";
 
 interface CheckoutFormData {
   firstName: string;
@@ -615,7 +616,8 @@ export default function Checkout() {
                     className="flex items-center gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-gray-200 last:border-b-0"
                   >
                     <img
-                      src={item.image}
+                      src={optimize(item.image, 160)}
+                      loading="lazy"
                       alt={item.name}
                       className="w-10 sm:w-12 h-10 sm:h-12 object-cover rounded"
                     />

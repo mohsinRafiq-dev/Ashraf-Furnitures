@@ -24,6 +24,18 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
+
+    // ---- Validation helpers for the few collections the public may write ----
+    // Anonymous writes are needed for analytics and lead capture, but without
+    // validation anyone could stuff arbitrary (up to 1 MB) documents into them.
+
+    function isShortString(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    function isOptionalShortString(data, key, max) {
+      return !(key in data) || data[key] == null || isShortString(data[key], max);
+    }
     
     // ==================== Products Collection ====================
     match /products/{productId} {
@@ -52,7 +64,9 @@ service cloud.firestore {
       allow update: if isOwner(userId) && isValidEmail() &&
                       // Prevent changing critical fields
                       request.resource.data.email == resource.data.email &&
-                      request.resource.data.role == resource.data.role;
+                      request.resource.data.role == resource.data.role &&
+                      // ...and isActive, so a deactivated admin can't re-enable themselves
+                      request.resource.data.get('isActive', null) == resource.data.get('isActive', null);
       
       // No create or delete - admins must be created through Firebase console
       allow create, delete: if false;
@@ -60,22 +74,44 @@ service cloud.firestore {
     
     // ==================== Analytics Collections ====================
     match /sessions/{sessionId} {
-      // Anyone can create sessions (for analytics tracking)
-      allow create: if true;
+      // Anyone can create a session (analytics), but only with the expected shape
+      allow create: if request.resource.data.keys().hasOnly(
+                         ['sessionId', 'ipAddress', 'userAgent', 'startTime', 'pageViews',
+                          'deviceType', 'source', 'referrer']) &&
+                       isShortString(request.resource.data.sessionId, 64) &&
+                       isShortString(request.resource.data.ipAddress, 64) &&
+                       isShortString(request.resource.data.userAgent, 500) &&
+                       request.resource.data.startTime == request.time &&
+                       request.resource.data.pageViews == 1 &&
+                       request.resource.data.deviceType in ['mobile', 'tablet', 'desktop'] &&
+                       request.resource.data.source in ['direct', 'search', 'social', 'referral', 'other'] &&
+                       isOptionalShortString(request.resource.data, 'referrer', 500);
       
       // Only admins can read sessions
       allow read: if isAdmin() && isValidEmail();
       
-      // Sessions can update themselves
-      allow update: if resource.data.sessionId == request.resource.data.sessionId;
+      // A visitor may only bump the page-view counter and the end time
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['pageViews', 'endTime']) &&
+                       request.resource.data.pageViews is int &&
+                       request.resource.data.pageViews >= resource.data.pageViews &&
+                       request.resource.data.pageViews <= resource.data.pageViews + 1 &&
+                       request.resource.data.endTime == request.time;
       
       // No delete
       allow delete: if false;
     }
     
     match /productViews/{viewId} {
-      // Anyone can create product views (for analytics tracking)
-      allow create: if true;
+      // Anyone can record a product view, but only with the expected shape
+      allow create: if request.resource.data.keys().hasOnly(
+                         ['productId', 'productName', 'sessionId', 'viewedAt', 'timeSpent', 'action']) &&
+                       isShortString(request.resource.data.productId, 128) &&
+                       isShortString(request.resource.data.productName, 300) &&
+                       isShortString(request.resource.data.sessionId, 64) &&
+                       request.resource.data.viewedAt == request.time &&
+                       request.resource.data.timeSpent is number &&
+                       request.resource.data.action in ['view', 'add_to_cart', 'purchase', 'wishlist'];
       
       // Only admins can read
       allow read: if isAdmin() && isValidEmail();
@@ -85,8 +121,8 @@ service cloud.firestore {
     }
     
     match /trafficSources/{sourceId} {
-      // Anyone can create (for analytics)
-      allow create: if true;
+      // Not written by the site — admin only
+      allow create: if isAdmin() && isValidEmail();
       
       // Only admins can read
       allow read: if isAdmin() && isValidEmail();
@@ -97,8 +133,19 @@ service cloud.firestore {
     
     // ==================== Inquiries (Contact-for-Price / Custom Orders) ====================
     match /inquiries/{inquiryId} {
-      // Public can log new inquiries (fires when "Contact for Price" is clicked)
-      allow create: if true;
+      // Public can log new inquiries (fires when "Contact for Price" is clicked).
+      // Shape-checked so the lead log can't be flooded with junk documents.
+      allow create: if request.resource.data.keys().hasOnly(
+                         ['productId', 'productName', 'source', 'referrer', 'details', 'status', 'createdAt']) &&
+                       isOptionalShortString(request.resource.data, 'productId', 128) &&
+                       isShortString(request.resource.data.productName, 300) &&
+                       request.resource.data.source in ['card', 'detail', 'search', 'custom-order'] &&
+                       isShortString(request.resource.data.referrer, 1000) &&
+                       (request.resource.data.details == null ||
+                         (request.resource.data.details is map &&
+                          request.resource.data.details.size() <= 20)) &&
+                       request.resource.data.status == 'new' &&
+                       request.resource.data.createdAt == request.time;
 
       // Only admins can read and manage status
       allow read, update: if isAdmin() && isValidEmail();
@@ -118,8 +165,17 @@ service cloud.firestore {
 
     // ==================== Audit Logs ====================
     match /auditLogs/{logId} {
-      // Anyone can create audit logs (system logging)
-      allow create: if true;
+      // Login attempts are logged before the user is signed in, so creation
+      // stays public — but shape-checked and size-limited.
+      allow create: if request.resource.data.keys().hasOnly(
+                         ['action', 'email', 'ipAddress', 'userAgent', 'status', 'reason', 'timestamp']) &&
+                       isShortString(request.resource.data.action, 64) &&
+                       isShortString(request.resource.data.email, 320) &&
+                       isShortString(request.resource.data.ipAddress, 64) &&
+                       isShortString(request.resource.data.userAgent, 1000) &&
+                       request.resource.data.status in ['success', 'failed', 'blocked'] &&
+                       isShortString(request.resource.data.reason, 500) &&
+                       request.resource.data.timestamp == request.time;
       
       // Only admins can read audit logs
       allow read: if isAdmin() && isValidEmail();

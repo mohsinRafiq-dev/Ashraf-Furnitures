@@ -865,7 +865,7 @@ const AdminDashboard: React.FC = () => {
               >
                 <div className="px-3 py-1.5 lg:px-4 lg:py-2">
                   <img 
-                    src="/Asset 5.png" 
+                    src="/logo.webp" 
                     alt="Logo" 
                     className="h-8 lg:h-10 w-auto max-w-full object-contain"
                   />
@@ -994,7 +994,7 @@ const AdminDashboard: React.FC = () => {
                 {/* Logo */}
                 <div className="px-4 py-2">
                   <img 
-                    src="/Asset 5.png" 
+                    src="/logo.webp" 
                     alt="Logo" 
                     className="h-10 w-auto object-contain"
                   />

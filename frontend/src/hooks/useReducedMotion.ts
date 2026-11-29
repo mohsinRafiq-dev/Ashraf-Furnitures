@@ -5,18 +5,18 @@ import { useState, useEffect } from 'react';
  * Returns true on mobile devices or when user prefers reduced motion
  * Optimized for performance on low-end devices
  */
+const computeReducedMotion = (): boolean =>
+  typeof window !== 'undefined' &&
+  (window.innerWidth <= 768 ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
 export function useReducedMotion(): boolean {
-  const [shouldReduceMotion, setShouldReduceMotion] = useState(false);
+  // Lazy initial value: starting at `false` made phones render the full
+  // animated version first and then re-render without it.
+  const [shouldReduceMotion, setShouldReduceMotion] = useState(computeReducedMotion);
 
   useEffect(() => {
-    // Check if user prefers reduced motion
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    
-    // Check if device is mobile (width <= 768px)
-    const isMobile = window.innerWidth <= 768;
-    
-    // Disable animations on mobile or if user prefers reduced motion
-    setShouldReduceMotion(isMobile || mediaQuery.matches);
 
     // Listen for changes in user preference
     const handleChange = () => {
@@ -41,7 +41,9 @@ export function useReducedMotion(): boolean {
  * Optimized for performance
  */
 export function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 768
+  );
 
   useEffect(() => {
     const checkMobile = () => {

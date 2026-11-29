@@ -36,23 +36,29 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return;
 
-          // Core framework
-          if (
-            id.includes('react') ||
-            id.includes('react-dom') ||
-            id.includes('react-router-dom')
-          ) {
+          // Match on package directories, not substrings: a bare
+          // includes('react') also swallowed lucide-react, react-query,
+          // react-hook-form and react-easy-crop into the startup chunk.
+          // (Vite normalises module ids to forward slashes on every OS.)
+          if (/\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run)\//.test(id)) {
             return 'react-vendor';
           }
 
-          // Animation/UI libs
           if (id.includes('framer-motion')) return 'animation';
-          if (id.includes('lucide-react')) return 'icons';
 
-          // Keep Firebase together (split causes initialization order issues)
-          if (id.includes('firebase')) return 'firebase-bundle';
+          // Firebase, split per service so each loads only where it's used:
+          // Firestore (lite) for everyone, Auth/Storage for the admin only.
+          // The shared core stays in one chunk so every service initialises
+          // against the same registry.
+          if (/\/@firebase\/firestore\//.test(id)) return 'firebase-firestore';
+          if (/\/@firebase\/(auth|auth-compat)\//.test(id)) return 'firebase-auth';
+          if (/\/@firebase\/storage\//.test(id)) return 'firebase-storage';
+          if (/\/@firebase\/(analytics|installations)\//.test(id)) return 'firebase-analytics';
+          if (/\/(@firebase\/(app|component|logger|util)|firebase\/app|idb)\//.test(id)) {
+            return 'firebase-core';
+          }
 
-          if (id.includes('axios') || id.includes('zustand')) return 'utils';
+          if (id.includes('zustand')) return 'utils';
         },
         // Optimize chunk file naming
         chunkFileNames: 'assets/js/[name]-[hash].js',
@@ -98,7 +104,7 @@ export default defineConfig({
       'zustand',
       'firebase/app',
       'firebase/auth',
-      'firebase/firestore',
+      'firebase/firestore/lite',
       'firebase/storage',
       'firebase/analytics',
     ],

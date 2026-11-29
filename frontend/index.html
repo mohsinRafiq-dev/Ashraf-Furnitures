@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     
     <!-- Favicon and Icons -->
-    <link rel="icon" type="image/png" href="/Mini.png" />
-    <link rel="apple-touch-icon" href="/Mini.png" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json" />
     
     <!-- Viewport and Mobile Optimization -->
@@ -58,30 +58,44 @@
     <meta name="twitter:site" content="@ashraffarnitures" />
     <meta name="twitter:creator" content="@ashraffarnitures" />
 
-    <!-- DNS Prefetch & Preconnect for faster resource loading -->
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-    <link rel="dns-prefetch" href="https://firebasestorage.googleapis.com" />
-    <link rel="dns-prefetch" href="https://images.unsplash.com" />
-    <link rel="dns-prefetch" href="https://www.google.com" />
-    <link rel="dns-prefetch" href="https://maps.gstatic.com" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
+    <!-- Preconnect only to origins needed for first paint: Firestore (catalog
+         data), Unsplash (product/category images) and Google Fonts. Extra
+         preconnects compete for the same bandwidth on slow mobile links. -->
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://images.unsplash.com" />
-    <link rel="preconnect" href="https://www.google.com" />
-    <link rel="preconnect" href="https://maps.gstatic.com" crossorigin />
-    
-    <!-- Preload critical assets — hero is the LCP element, mark it high priority -->
-    <link rel="preload" href="/hero-new.png" as="image" fetchpriority="high" />
-    <link rel="preload" href="/Asset 5.png" as="image" />
-    <link rel="preload" href="/Mini.png" as="image" />
+    <link rel="preconnect" href="https://plus.unsplash.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+    <link rel="dns-prefetch" href="https://firebasestorage.googleapis.com" />
 
-    <!-- Google Fonts - Clean Professional Typography with font-display swap for better performance -->
+    <!-- The hero image is the LCP element on the home page only. index.html is
+         served for every route, so preload it conditionally — otherwise a
+         visitor landing on /products downloads the hero before any product. -->
+    <script>
+      if (location.pathname === "/") {
+        var l = document.createElement("link");
+        l.rel = "preload";
+        l.as = "image";
+        l.setAttribute("imagesrcset", "/hero-new-640.webp 640w, /hero-new.webp 1024w");
+        l.setAttribute("imagesizes", "100vw");
+        l.setAttribute("fetchpriority", "high");
+        document.head.appendChild(l);
+      }
+    </script>
+
+    <!-- Fonts load without blocking first render; only the weights in use. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Sora:wght@400;500;600;700;800&display=optional"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>

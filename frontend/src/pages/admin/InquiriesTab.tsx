@@ -15,7 +15,7 @@ import {
   updateInquiryStatus,
   type Inquiry,
 } from "../../services/firebase/inquiryService";
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "firebase/firestore/lite";
 
 type StatusFilter = "all" | Inquiry["status"];
 

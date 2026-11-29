@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { optimize } from "./OptimizedImage";
 
 interface ImageCarouselProps {
   images: string[];
@@ -30,7 +31,7 @@ const ImageCarousel = ({ images, altText = "Product" }: ImageCarouselProps) => {
         <AnimatePresence mode="wait">
           <motion.img
             key={currentImageIndex}
-            src={images[currentImageIndex]}
+            src={optimize(images[currentImageIndex], 1080)}
             alt={altText}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -121,7 +122,8 @@ const ImageCarousel = ({ images, altText = "Product" }: ImageCarouselProps) => {
               }`}
             >
               <img
-                src={image}
+                src={optimize(image, 200)}
+                loading="lazy"
                 alt={`View ${index + 1}`}
                 className="w-full h-full object-cover"
               />

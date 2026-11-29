@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { auth, db } from "../config/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { db } from "../config/firebase";
+import { auth } from "../config/firebaseAuth";
+import { doc, getDoc } from "firebase/firestore/lite";
 import { signInWithEmailAndPassword } from "firebase/auth";
 
 const DebugAuth: React.FC = () => {

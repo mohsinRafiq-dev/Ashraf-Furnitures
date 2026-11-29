@@ -5,7 +5,9 @@
  */
 
 // Firebase configuration
-export { auth, db, storage, analytics } from '../../config/firebase';
+export { db } from '../../config/firebase';
+export { auth } from '../../config/firebaseAuth';
+export { storage } from '../../config/firebaseStorage';
 
 // Product service
 export {
@@ -16,7 +18,6 @@ export {
   updateProduct,
   deleteProduct,
   bulkDeleteProducts,
-  subscribeToProducts,
   getProductStats,
   generateSlug
 } from './productService';
@@ -37,8 +38,7 @@ export {
   getCategoryBySlug,
   createCategory,
   updateCategory,
-  deleteCategory,
-  subscribeToCategories
+  deleteCategory
 } from './categoryService';
 
 export type {

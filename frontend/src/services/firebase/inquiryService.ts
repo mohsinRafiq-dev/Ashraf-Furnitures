@@ -20,7 +20,7 @@ import {
   doc,
   updateDoc,
   Timestamp,
-} from "firebase/firestore";
+} from "firebase/firestore/lite";
 import { db } from "../../config/firebase";
 
 export type InquirySource = "card" | "detail" | "search" | "custom-order";
